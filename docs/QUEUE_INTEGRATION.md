@@ -1,8 +1,14 @@
 # Queue 队列系统集成文档
 
+> **⚠️ 已废弃（DEPRECATED）**：本文档描述的 Laravel Queue（illuminate/queue）集成已从框架中移除，
+> 以下内容仅作历史参考，请勿按此文档配置。
+>
+> 当前版本使用框架自带的队列实现，相关代码位于 `src/Console/Command/Queue/`，
+> 可通过 `php src/think queue` 系列命令使用。
+
 > 完成时间: 2024-12-28
 > 版本: 1.0.0
-> 状态: ✅ 完成
+> 状态: ❌ 已废弃（Laravel Queue 集成已移除）
 
 ---
 
