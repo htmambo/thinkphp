@@ -83,7 +83,9 @@ class Console
             $tagStart = '<' . $style . '>';
             $tagEnd   = '</' . $style . '>';
         }
-        $width = $this->getTerminalWidth() ? $this->getTerminalWidth() - 1 : PHP_INT_MAX;
+        // 无法检测终端宽度时（如管道/重定向环境）回退到 80 列，
+        // 不能使用 PHP_INT_MAX，否则 str_pad 会尝试分配天文数字内存导致 Fatal
+        $width = $this->getTerminalWidth() ? $this->getTerminalWidth() - 1 : 80;
 
         if (defined('HHVM_VERSION') && $width > 1 << 31) {
             $width = 1 << 31;
@@ -368,7 +370,8 @@ class Console
     private function calculateEffectiveWidth(int $width, int $lineSpace): int
     {
         if ($width < 0) {
-            $width = ($this->getTerminalWidth() ? $this->getTerminalWidth() - 1 : PHP_INT_MAX) + 1 + $width;
+            // 终端宽度不可用时回退到 80 列，避免 PHP_INT_MAX 导致的天文数字内存分配
+            $width = ($this->getTerminalWidth() ? $this->getTerminalWidth() - 1 : 80) + 1 + $width;
         }
         if ($width < 10) {
             $width = 10;
