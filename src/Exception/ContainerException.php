@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace Think\Exception;
 
-use Psr\Container\ContainerExceptionInterface;
-
 /**
  * 容器异常类
- *
- * 实现 PSR-11 ContainerExceptionInterface
  */
-class ContainerException extends \RuntimeException implements ContainerExceptionInterface
+class ContainerException extends \RuntimeException
 {
     /**
      * 创建依赖循环检测异常

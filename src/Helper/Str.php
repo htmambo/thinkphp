@@ -136,6 +136,9 @@ class Str
      */
     public static function random(int $length = 6, ?int $type = null, string $addChars = ''): string
     {
+        if ($length <= 0) {
+            return '';
+        }
         $str = '';
         switch ($type) {
             case 0:
@@ -160,7 +163,7 @@ class Str
         }
         if ($length > 10) {
             //位数过长重复字符串一定次数
-            $chars = 1 == $type ? str_repeat($chars, $len) : str_repeat($chars, 5);
+            $chars = 1 == $type ? str_repeat($chars, $length) : str_repeat($chars, 5);
         }
         if (4 != $type) {
             $chars = str_shuffle($chars);

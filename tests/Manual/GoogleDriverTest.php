@@ -5,7 +5,7 @@ namespace Think\Tests;
 use Think\Driver\Translate\Google;
 
 // 引入类文件 (假设自动加载未配置，手动引入)
-require_once __DIR__ . '/../src/Driver/Translate/Google.php';
+require_once __DIR__ . '/../../src/Driver/Translate/Google.php';
 
 class GoogleDriverTest
 {
