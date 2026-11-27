@@ -110,7 +110,7 @@ class RequestLoggingMiddleware extends Behavior
      */
     private function isLogEnabled(): bool
     {
-        return C('REQUEST_LOG_ON', false) && PHP_SAPI !== 'cli';
+        return C('REQUEST_LOG_ON', null, false) && PHP_SAPI !== 'cli';
     }
 
     /**

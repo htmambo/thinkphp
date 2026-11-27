@@ -2,7 +2,7 @@
     "name": "hoping/thinkphp",
     "description": "ThinkPHP 3.2.x继续维护",
     "require": {
-        "php": ">=8.0",
+        "php": ">=8.4",
         "ext-pdo": "*",
         "ext-json": "*",
         "ext-mbstring": "*",

@@ -94,7 +94,7 @@ class OpenApiServiceProvider extends ServiceProvider
     protected function isEnabled(): bool
     {
         if (function_exists('C')) {
-            return C('OPENAPI_ENABLED', true) === true;
+            return C('OPENAPI_ENABLED', null, true) === true;
         }
 
         return true;

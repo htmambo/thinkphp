@@ -128,8 +128,8 @@ class App
      * 自动注册所有中间件
      *
      * 按照优先级顺序注册中间件：
-     * 1. app_begin: 维护模式 → 跨域 → 限流 → 请求日志
-     * 2. action_begin: 请求日志 → 认证 → 权限 → CSRF → 响应格式化
+     * 1. app_begin: 响应格式化 → 维护模式 → 跨域 → 限流 → 请求日志
+     * 2. action_begin: 认证 → 权限 → CSRF
      * 3. app_end: 请求日志（结束） → 性能监控
      *
      * @access private
@@ -141,23 +141,28 @@ class App
         // Phase 1: app_begin (请求开始前，最高优先级)
         // ============================================
 
-        // 1.1 维护模式中间件（最高优先级）
-        if (C('MAINTENANCE_ON', false)) {
+        // 1.0 响应格式化中间件（需在其他中间件和控制器之前接管输出）
+        if (C('API_FORMAT_ON', null, false)) {
+            Hook::add('app_begin', 'Think\\Middleware\\ResponseMiddleware');
+        }
+
+        // 1.1 维护模式中间件
+        if (C('MAINTENANCE_ON', null, false)) {
             Hook::add('app_begin', 'Think\\Middleware\\MaintenanceMiddleware');
         }
 
         // 1.2 跨域中间件
-        if (C('CORS_ON', false)) {
+        if (C('CORS_ON', null, false)) {
             Hook::add('app_begin', 'Think\\Middleware\\CorsMiddleware');
         }
 
         // 1.3 限流中间件
-        if (C('RATE_LIMIT_ON', false)) {
+        if (C('RATE_LIMIT_ON', null, false)) {
             Hook::add('app_begin', 'Think\\Middleware\\RateLimitMiddleware');
         }
 
         // 1.4 请求日志中间件（开始）
-        if (C('REQUEST_LOG_ON', false)) {
+        if (C('REQUEST_LOG_ON', null, false)) {
             Hook::add('app_begin', 'Think\\Middleware\\RequestLoggingMiddleware');
         }
 
@@ -166,28 +171,20 @@ class App
         // ============================================
 
         // 2.1 认证中间件
-        if (C('AUTH_ON', false)) {
+        if (C('AUTH_ON', null, false)) {
             Hook::add('action_begin', 'Think\\Middleware\\AuthMiddleware');
         }
 
         // 2.2 权限验证中间件
-        if (C('PERMISSION_ON', false)) {
+        if (C('PERMISSION_ON', null, false)) {
             Hook::add('action_begin', 'Think\\Middleware\\PermissionMiddleware');
         }
 
         // 2.3 CSRF 中间件
-        if (C('CSRF_ON', false)) {
+        if (C('CSRF_ON', null, false)) {
             Hook::add('action_begin', 'Think\\Middleware\\CsrfMiddleware');
         }
 
-        // ============================================
-        // Phase 3: app_end (请求结束后）
-        // ============================================
-
-        // 3.1 响应格式化中间件
-        if (C('API_FORMAT_ON', false)) {
-            Hook::add('app_end', 'Think\\Middleware\\ResponseMiddleware');
-        }
     }
     /**
      * 执行应用程序
@@ -387,15 +384,9 @@ class App
         }
 
         // 加载 Service Providers（从配置读取）
-        $providers = (array)C('SERVICE_PROVIDERS', []);
+        $providers = (array)C('SERVICE_PROVIDERS', null, []);
 
         if ($providers !== []) {
-            // 延迟加载，避免不必要的依赖
-            if (!class_exists('Think\\Support\\ServiceProviderManager', false)) {
-                // ServiceProviderManager 不存在，跳过
-                return;
-            }
-
             $manager = new \Think\Support\ServiceProviderManager($container);
             $container->instance(\Think\Support\ServiceProviderManager::class, $manager);
 
@@ -410,7 +401,7 @@ class App
                 }
 
                 // 记录错误日志
-                if (function_exists('Think\\Log::record')) {
+                if (method_exists(\Think\Log::class, 'record')) {
                     \Think\Log::record('Service Provider bootstrap failed: ' . $e->getMessage(), 'ERROR');
                 }
             }

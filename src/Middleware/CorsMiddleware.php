@@ -151,7 +151,7 @@ class CorsMiddleware extends Behavior
      */
     private function getAllowedOrigin(): ?string
     {
-        $this->allowOrigins = C('CORS_ALLOW_ORIGINS', ['*']);
+        $this->allowOrigins = C('CORS_ALLOW_ORIGINS', null, ['*']);
 
         $requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
 
@@ -211,7 +211,7 @@ class CorsMiddleware extends Behavior
      */
     private function getAllowMethods(): array
     {
-        $this->allowMethods = C('CORS_ALLOW_METHODS', [
+        $this->allowMethods = C('CORS_ALLOW_METHODS', null, [
             'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'
         ]);
 
@@ -225,7 +225,7 @@ class CorsMiddleware extends Behavior
      */
     private function getAllowHeaders(): array
     {
-        $this->allowHeaders = C('CORS_ALLOW_HEADERS', [
+        $this->allowHeaders = C('CORS_ALLOW_HEADERS', null, [
             'Content-Type',
             'Authorization',
             'X-Requested-With',
@@ -249,7 +249,7 @@ class CorsMiddleware extends Behavior
      */
     private function allowCredentials(): bool
     {
-        $this->allowCredentials = C('CORS_ALLOW_CREDENTIALS', false);
+        $this->allowCredentials = C('CORS_ALLOW_CREDENTIALS', null, false);
 
         return $this->allowCredentials === true;
     }
@@ -261,7 +261,7 @@ class CorsMiddleware extends Behavior
      */
     private function getMaxAge(): int
     {
-        $this->maxAge = C('CORS_MAX_AGE', 86400);
+        $this->maxAge = C('CORS_MAX_AGE', null, 86400);
 
         return (int)$this->maxAge;
     }
@@ -273,7 +273,7 @@ class CorsMiddleware extends Behavior
      */
     private function getExposeHeaders(): array
     {
-        $this->exposeHeaders = C('CORS_EXPOSE_HEADERS', []);
+        $this->exposeHeaders = C('CORS_EXPOSE_HEADERS', null, []);
 
         return $this->exposeHeaders;
     }
@@ -285,6 +285,6 @@ class CorsMiddleware extends Behavior
      */
     private function isEnabled(): bool
     {
-        return C('CORS_ON', false) === true;
+        return C('CORS_ON', null, false) === true;
     }
 }

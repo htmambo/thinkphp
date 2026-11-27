@@ -38,12 +38,9 @@ class CsrfProtection
             session_start();
         }
 
-        if (!isset($_SESSION['_csrf_token'])) {
-            return false;
-        }
+        $manager = new CsrfTokenManager();
 
-        // 使用 hash_equals 防止时序攻击
-        return hash_equals($_SESSION['_csrf_token'], $token);
+        return $manager->validate((string) $token);
     }
 
     /**
@@ -77,10 +74,9 @@ class CsrfProtection
             session_start();
         }
 
-        // 生成新的 token
-        $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
+        $manager = new CsrfTokenManager();
 
-        return $_SESSION['_csrf_token'];
+        return $manager->refresh()->getValue();
     }
 
     /**
@@ -94,11 +90,9 @@ class CsrfProtection
             session_start();
         }
 
-        if (!isset($_SESSION['_csrf_token'])) {
-            $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
-        }
+        $manager = new CsrfTokenManager();
 
-        return $_SESSION['_csrf_token'];
+        return $manager->getToken()->getValue();
     }
 
     /**

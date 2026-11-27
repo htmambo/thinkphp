@@ -66,12 +66,12 @@ class CsrfMiddleware extends Behavior
     public function __construct()
     {
         $this->manager = new CsrfTokenManager();
-        $this->unsafeMethods = C('CSRF_UNSAFE_METHODS', ['POST', 'PUT', 'PATCH', 'DELETE']);
-        $this->whitelist = C('CSRF_WHITELIST', []);
-        $this->tokenName = C('CSRF_TOKEN_NAME', '_token');
-        $this->sources = C('CSRF_SOURCES', ['post', 'header']);
-        $this->checkOrigin = C('CSRF_ORIGIN_CHECK', false);
-        $this->trustedOrigins = C('CSRF_TRUSTED_ORIGINS', []);
+        $this->unsafeMethods = C('CSRF_UNSAFE_METHODS', null, ['POST', 'PUT', 'PATCH', 'DELETE']);
+        $this->whitelist = C('CSRF_WHITELIST', null, []);
+        $this->tokenName = C('CSRF_TOKEN_NAME', null, '_token');
+        $this->sources = C('CSRF_SOURCES', null, ['post', 'header']);
+        $this->checkOrigin = C('CSRF_ORIGIN_CHECK', null, false);
+        $this->trustedOrigins = C('CSRF_TRUSTED_ORIGINS', null, []);
     }
 
     /**
@@ -210,7 +210,7 @@ class CsrfMiddleware extends Behavior
         }
 
         // 也尝试使用配置的 header 名称
-        $headerName = C('CSRF_HEADER_NAME', 'X-CSRF-TOKEN');
+        $headerName = C('CSRF_HEADER_NAME', null, 'X-CSRF-TOKEN');
         $serverKey = 'HTTP_' . strtoupper(str_replace('-', '_', $headerName));
 
         if (isset($_SERVER[$serverKey]) && $_SERVER[$serverKey] !== '') {
@@ -278,7 +278,7 @@ class CsrfMiddleware extends Behavior
      */
     private function handleFailure(): void
     {
-        $failMode = C('CSRF_FAIL_MODE', 'exception');
+        $failMode = C('CSRF_FAIL_MODE', null, 'exception');
 
         if ($failMode === 'ajax_json' && $this->isAjaxRequest()) {
             $this->sendJsonError('CSRF token validation failed');
@@ -295,7 +295,7 @@ class CsrfMiddleware extends Behavior
      */
     private function handleOriginFailure(): void
     {
-        $failMode = C('CSRF_FAIL_MODE', 'exception');
+        $failMode = C('CSRF_FAIL_MODE', null, 'exception');
 
         if ($failMode === 'ajax_json' && $this->isAjaxRequest()) {
             $this->sendJsonError('CSRF origin validation failed');

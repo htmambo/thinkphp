@@ -22,8 +22,8 @@ use Think\Container;
  * {
  *     public function register(): void
  *     {
- *         $this->app->singleton('db', function ($app) {
- *             return new DatabaseManager($app);
+ *         $this->app->singleton('db', function () {
+ *             return new DatabaseManager();
  *         });
  *     }
  *

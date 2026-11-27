@@ -56,7 +56,7 @@ final class Validator implements ValidatorInterface
                 [$name, $parameter] = $this->parseRule($rule);
 
                 // 执行验证
-                if (!$this->validateRule($field, $value, $name, $parameter)) {
+                if (!$this->validateRule($data, $field, $value, $name, $parameter)) {
                     // 添加错误消息
                     $errorKey = $field . '.' . $name;
                     $message = $messages[$errorKey] ?? $messages[$field] ?? $this->getErrorMessage($field, $name, $parameter);
@@ -113,13 +113,14 @@ final class Validator implements ValidatorInterface
     /**
      * 执行单个规则验证
      *
+     * @param array<string, mixed> $data 完整验证数据
      * @param string $field 字段名
      * @param mixed $value 字段值
      * @param string $name 规则名称
      * @param string $parameter 规则参数
      * @return bool 验证通过返回 true
      */
-    private function validateRule(string $field, mixed $value, string $name, string $parameter): bool
+    private function validateRule(array $data, string $field, mixed $value, string $name, string $parameter): bool
     {
         return match ($name) {
             'required' => $this->validateRequired($value),
@@ -134,8 +135,8 @@ final class Validator implements ValidatorInterface
             'in' => $this->validateIn($value, $parameter),
             'regex' => $this->validateRegex($value, $parameter),
             'array' => $this->validateArray($value),
-            'confirmed' => $this->validateConfirmed($field),
-            default => true, // 未知规则视为通过
+            'confirmed' => $this->validateConfirmed($data, $field, $value),
+            default => false,
         };
     }
 
@@ -336,14 +337,18 @@ final class Validator implements ValidatorInterface
 
     /**
      * 验证确认字段（如 password_confirmation）
+     *
+     * @param array<string, mixed> $data
      */
-    private function validateConfirmed(string $field): bool
+    private function validateConfirmed(array $data, string $field, mixed $value): bool
     {
+        if ($value === null || $value === '') {
+            return true;
+        }
+
         $confirmationField = $field . '_confirmation';
 
-        // 这里无法直接访问请求数据，简化处理
-        // 实际使用时需要传入完整数据
-        return true;
+        return array_key_exists($confirmationField, $data) && $data[$confirmationField] === $value;
     }
 
     /**

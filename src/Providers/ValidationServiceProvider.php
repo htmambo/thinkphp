@@ -26,9 +26,7 @@ class ValidationServiceProvider extends ServiceProvider
         $this->app->bind(ValidatorInterface::class, Validator::class);
 
         // 注册单例别名
-        $this->app->singleton('validator', function ($app) {
-            return new Validator();
-        });
+        $this->app->singleton('validator', Validator::class);
 
         // 同样绑定到 validator.interface
         $this->app->bind('validator.interface', ValidatorInterface::class);

@@ -14,6 +14,6 @@ namespace Think\Exception;
 /**
  * 非法数据异常
  */
-class InvalidArgumentException extends \InvalidArgumentException
+class InvalidArgumentException extends \InvalidArgumentException implements \Psr\Container\ContainerExceptionInterface
 {
 }

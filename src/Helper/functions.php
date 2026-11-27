@@ -1947,7 +1947,7 @@ function isEmail($str)
  */
 function csrf_field($tokenId = null)
 {
-    if (!C('CSRF_ON', null, true)) {
+    if (!C('CSRF_ON', null, false)) {
         return '';
     }
 
@@ -1978,7 +1978,7 @@ function csrf_field($tokenId = null)
  */
 function csrf_meta($tokenId = null)
 {
-    if (!C('CSRF_ON', null, true)) {
+    if (!C('CSRF_ON', null, false)) {
         return '';
     }
 
@@ -2015,7 +2015,7 @@ function csrf_meta($tokenId = null)
  */
 function csrf_value($tokenId = null)
 {
-    if (!C('CSRF_ON', null, true)) {
+    if (!C('CSRF_ON', null, false)) {
         return '';
     }
 
@@ -2042,7 +2042,7 @@ function csrf_value($tokenId = null)
  */
 function csrf_refresh($tokenId = null)
 {
-    if (!C('CSRF_ON', null, true)) {
+    if (!C('CSRF_ON', null, false)) {
         return '';
     }
 
@@ -2071,7 +2071,7 @@ function csrf_refresh($tokenId = null)
  */
 function csrf_verify($value, $tokenId = null)
 {
-    if (!C('CSRF_ON', null, true)) {
+    if (!C('CSRF_ON', null, false)) {
         return true;
     }
 

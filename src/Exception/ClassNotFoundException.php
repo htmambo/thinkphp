@@ -11,7 +11,7 @@
 
 namespace Think\Exception;
 
-class ClassNotFoundException extends \RuntimeException
+class ClassNotFoundException extends \RuntimeException implements \Psr\Container\NotFoundExceptionInterface
 {
     protected $class;
 

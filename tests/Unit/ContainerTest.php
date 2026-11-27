@@ -81,7 +81,7 @@ class ContainerTest extends TestCase
 
     public function testExceptionClassesCanBeThrown(): void
     {
-        // 移除 PSR-11 接口后，异常类必须仍能正常实例化与抛出
+        // PSR-11 异常必须仍能正常实例化与抛出
         try {
             throw new ClassNotFoundException('class not exists: foo', 'foo');
         } catch (ClassNotFoundException $e) {
@@ -94,5 +94,74 @@ class ContainerTest extends TestCase
 
         $e = \Think\Exception\ContainerException::resolutionFailed('Baz');
         $this->assertStringContainsString('Baz', $e->getMessage());
+    }
+
+    public function testPsrContainerContracts(): void
+    {
+        $this->assertInstanceOf(\Psr\Container\ContainerInterface::class, $this->container);
+
+        try {
+            $this->container->get('missing');
+            $this->fail('Missing services should throw');
+        } catch (ClassNotFoundException $e) {
+            $this->assertInstanceOf(\Psr\Container\NotFoundExceptionInterface::class, $e);
+        }
+
+        $this->assertInstanceOf(
+            \Psr\Container\ContainerExceptionInterface::class,
+            new \Think\Exception\ContainerException('container error')
+        );
+    }
+
+    public function testSingletonUsesSharedInstance(): void
+    {
+        $this->container->singleton('shared', \ArrayObject::class);
+
+        $this->assertSame($this->container->make('shared'), $this->container->make('shared'));
+    }
+
+    public function testBuildStackIsClearedAfterParameterFailure(): void
+    {
+        try {
+            $this->container->make(ContainerRequiredParameterFixture::class);
+            $this->fail('The first construction should fail');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('required', $e->getMessage());
+        }
+
+        $object = $this->container->make(ContainerRequiredParameterFixture::class, ['required' => 'ok']);
+
+        $this->assertSame('ok', $object->required);
+    }
+
+    public function testUnionTypeUsesSuppliedObject(): void
+    {
+        $value = new \ArrayObject(['key' => 'value']);
+
+        $object = $this->container->make(ContainerUnionFixture::class, ['value' => $value]);
+
+        $this->assertSame($value, $object->value);
+    }
+
+    public function testAmbiguousUnionTypeFailsWithoutRuntimeError(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/Cannot resolve object parameter type/');
+
+        $this->container->make(ContainerUnionFixture::class);
+    }
+}
+
+class ContainerRequiredParameterFixture
+{
+    public function __construct(public $required)
+    {
+    }
+}
+
+class ContainerUnionFixture
+{
+    public function __construct(public \stdClass|\ArrayObject $value)
+    {
     }
 }

@@ -57,7 +57,13 @@ class Log
      */
     public static function record($message, $level = self::ERR, $record = false)
     {
-        if ($record || false !== strpos(C('LOG_LEVEL'), $level)) {
+        $level = self::normalizeLevel($level);
+        $configuredLevels = array_map(
+            [self::class, 'normalizeLevel'],
+            explode(',', strtoupper((string) C('LOG_LEVEL')))
+        );
+
+        if ($record || in_array($level, $configuredLevels, true)) {
             self::write($message, $level);
         }
     }
@@ -80,7 +86,7 @@ class Log
             self::init();
         }
 
-        $level = strtoupper($level);
+        $level = self::normalizeLevel($level);
         $monologLevel = self::getMonologLevel($level);
         
         if (!$directSave) {
@@ -91,6 +97,26 @@ class Log
     }
 
     /**
+     * 统一旧版缩写与 Monolog 级别名称
+     *
+     * @param string $level
+     * @return string
+     */
+    protected static function normalizeLevel($level): string
+    {
+        $level = strtoupper(trim((string) $level));
+        $aliases = [
+            'EMERG' => self::EMERG,
+            'CRIT' => self::CRIT,
+            'ERR' => self::ERR,
+            'WARN' => self::WARN,
+            'NOTIC' => self::NOTICE,
+        ];
+
+        return $aliases[$level] ?? $level;
+    }
+
+    /**
      * 将ThinkPHP日志级别转换为Monolog日志级别
      *
      * @param string $level
@@ -98,6 +124,7 @@ class Log
      */
     protected static function getMonologLevel($level)
     {
+        $level = self::normalizeLevel($level);
         $levels = Logger::getLevels();
 
         return $levels[$level] ?? Logger::INFO;

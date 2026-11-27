@@ -17,7 +17,7 @@ use Think\Behavior;
  * 限流中间件
  *
  * 防止 API 滥用，支持多种限流策略
- * 基于 Redis/Memory 实现
+ * 基于 Redis/File/Memory 实现
  *
  * @package Think\Middleware
  */
@@ -67,8 +67,8 @@ class RateLimitMiddleware extends Behavior
      */
     private function getRateLimitRule(): array
     {
-        $this->rules = C('RATE_LIMIT_RULES', []);
-        $this->defaultRule = C('RATE_LIMIT_DEFAULT', '60,1');
+        $this->rules = C('RATE_LIMIT_RULES', null, []);
+        $this->defaultRule = C('RATE_LIMIT_DEFAULT', null, '60,1');
 
         $route = $this->getCurrentRoute();
 
@@ -116,14 +116,18 @@ class RateLimitMiddleware extends Behavior
      */
     private function isRateLimited(array $rule): bool
     {
-        $this->driver = C('RATE_LIMIT_DRIVER', 'memory');
+        $this->driver = C('RATE_LIMIT_DRIVER', null, 'file');
         $key = $this->getRateLimitKey();
 
         if ($this->driver === 'redis') {
             return $this->isRateLimitedByRedis($key, $rule);
         }
 
-        return $this->isRateLimitedByMemory($key, $rule);
+        if ($this->driver === 'memory') {
+            return $this->isRateLimitedByMemory($key, $rule);
+        }
+
+        return $this->isRateLimitedByFile($key, $rule);
     }
 
     /**
@@ -133,35 +137,86 @@ class RateLimitMiddleware extends Behavior
      * @param array $rule 限流规则
      * @return bool
      */
-    private function isRateLimitedByRedis(string $key, array $rule): bool
+    private function isRateLimitedByRedis(string $key, array $rule, $redis = null): bool
     {
-        $redis = $this->getRedisConnection();
+        $redis = $redis ?: $this->getRedisConnection();
 
         if (!$redis) {
-            // Redis 连接失败，降级到内存
-            return $this->isRateLimitedByMemory($key, $rule);
+            // Redis 连接失败，降级到可跨请求持久化的文件驱动
+            return $this->isRateLimitedByFile($key, $rule);
         }
 
-        $current = $redis->get($key);
+        $current = $redis->eval(
+            'local current = redis.call("INCR", KEYS[1]); '
+            . 'if current == 1 then redis.call("EXPIRE", KEYS[1], ARGV[1]); end; '
+            . 'return current',
+            [$key, $rule['window']],
+            1
+        );
 
-        if ($current === false) {
-            // 首次请求，设置计数器
-            $redis->setex($key, $rule['window'], 1);
-            return false;
-        }
-
-        if ((int)$current >= $rule['limit']) {
-            return true;
-        }
-
-        // 增加计数
-        $redis->incr($key);
-
-        return false;
+        return (int) $current > $rule['limit'];
     }
 
     /**
-     * 通过内存检查限流
+     * 通过带独占锁的文件检查限流
+     *
+     * @param string $key 限流键
+     * @param array $rule 限流规则
+     * @return bool
+     */
+    private function isRateLimitedByFile(string $key, array $rule): bool
+    {
+        $path = C('RATE_LIMIT_PATH');
+        if (!$path) {
+            $basePath = defined('RUNTIME_PATH') ? RUNTIME_PATH : rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+            $path = $basePath . 'rate_limit' . DIRECTORY_SEPARATOR;
+        }
+
+        if (!is_dir($path) && !mkdir($path, 0755, true) && !is_dir($path)) {
+            throw new \RuntimeException('Unable to create rate limit directory: ' . $path);
+        }
+
+        $handle = fopen(rtrim($path, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . hash('sha256', $key) . '.json', 'c+');
+        if ($handle === false) {
+            throw new \RuntimeException('Unable to open rate limit storage');
+        }
+
+        $locked = false;
+        try {
+            if (!flock($handle, LOCK_EX)) {
+                throw new \RuntimeException('Unable to lock rate limit storage');
+            }
+            $locked = true;
+
+            $raw = stream_get_contents($handle);
+            $data = is_string($raw) ? json_decode($raw, true) : null;
+            $now = time();
+            if (!is_array($data) || !isset($data['expire'], $data['count']) || $now >= (int) $data['expire']) {
+                $data = ['count' => 0, 'expire' => $now + $rule['window']];
+            }
+
+            $limited = (int) $data['count'] >= $rule['limit'];
+            if (!$limited) {
+                $data['count']++;
+            }
+
+            rewind($handle);
+            if (!ftruncate($handle, 0) || fwrite($handle, json_encode($data)) === false) {
+                throw new \RuntimeException('Unable to update rate limit storage');
+            }
+            fflush($handle);
+
+            return $limited;
+        } finally {
+            if ($locked) {
+                flock($handle, LOCK_UN);
+            }
+            fclose($handle);
+        }
+    }
+
+    /**
+     * 通过内存检查限流（仅适用于共享内存的常驻进程）
      *
      * @param string $key 限流键
      * @param array $rule 限流规则
@@ -220,21 +275,30 @@ class RateLimitMiddleware extends Behavior
      */
     private function getClientIp(): string
     {
-        $headers = [
-            'HTTP_X_FORWARDED_FOR',
-            'HTTP_X_REAL_IP',
-            'HTTP_CLIENT_IP',
-            'REMOTE_ADDR',
-        ];
+        $remoteAddr = $_SERVER['REMOTE_ADDR'] ?? '';
+        if (filter_var($remoteAddr, FILTER_VALIDATE_IP) === false) {
+            $remoteAddr = '0.0.0.0';
+        }
 
+        $trustedProxies = (array) C('RATE_LIMIT_TRUSTED_PROXIES', null, []);
+        if (!in_array($remoteAddr, $trustedProxies, true)) {
+            return $remoteAddr;
+        }
+
+        $headers = ['HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_CLIENT_IP'];
         foreach ($headers as $header) {
-            if (!empty($_SERVER[$header])) {
-                $ips = explode(',', $_SERVER[$header]);
-                return trim($ips[0]);
+            if (empty($_SERVER[$header])) {
+                continue;
+            }
+
+            $ips = explode(',', $_SERVER[$header]);
+            $ip = trim($ips[0]);
+            if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+                return $ip;
             }
         }
 
-        return '0.0.0.0';
+        return $remoteAddr;
     }
 
     /**
@@ -284,13 +348,17 @@ class RateLimitMiddleware extends Behavior
      */
     private function getRedisConnection()
     {
+        $host = C('REDIS_HOST', null, '127.0.0.1');
+        $port = C('REDIS_PORT', null, 6379);
+        $password = C('REDIS_PASSWORD', null, '');
+        $database = C('REDIS_DATABASE', null, 0);
+
+        if (!extension_loaded('redis')) {
+            return null;
+        }
+
         try {
             $redis = new \Redis();
-            $host = C('REDIS_HOST', '127.0.0.1');
-            $port = C('REDIS_PORT', 6379);
-            $password = C('REDIS_PASSWORD', '');
-            $database = C('REDIS_DATABASE', 0);
-
             if ($redis->connect($host, $port)) {
                 if ($password) {
                     $redis->auth($password);
@@ -298,7 +366,7 @@ class RateLimitMiddleware extends Behavior
                 $redis->select($database);
                 return $redis;
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // Redis 连接失败，降级到内存驱动
             // 记录 debug 级别日志
             if (C('LOG_RECORD')) {
@@ -316,7 +384,7 @@ class RateLimitMiddleware extends Behavior
      */
     private function isEnabled(): bool
     {
-        return C('RATE_LIMIT_ON', false) === true;
+        return C('RATE_LIMIT_ON', null, false) === true;
     }
 
     /**
@@ -369,7 +437,7 @@ class RateLimitMiddleware extends Behavior
 
         echo json_encode([
             'code' => 429,
-            'message' => C('RATE_LIMIT_MESSAGE', '请求过于频繁，请稍后再试'),
+            'message' => C('RATE_LIMIT_MESSAGE', null, '请求过于频繁，请稍后再试'),
             'retry_after' => $rule['window'],
         ], JSON_UNESCAPED_UNICODE);
 
@@ -389,7 +457,7 @@ class RateLimitMiddleware extends Behavior
             header('Retry-After: ' . $rule['window']);
         }
 
-        $message = C('RATE_LIMIT_MESSAGE', '请求过于频繁，请稍后再试');
+        $message = C('RATE_LIMIT_MESSAGE', null, '请求过于频繁，请稍后再试');
 
         echo '<!DOCTYPE html>
 <html>

@@ -495,11 +495,8 @@ trait Form
             session_start();
         }
 
-        if (!isset($_SESSION['_csrf_token'])) {
-            // 生成安全的随机 token
-            $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
-        }
+        $manager = new \Think\Security\CsrfTokenManager();
 
-        return $_SESSION['_csrf_token'];
+        return $manager->getToken()->getValue();
     }
 }

@@ -82,7 +82,7 @@ class AuthMiddleware extends Behavior
      */
     private function authenticate(): ?string
     {
-        $this->authType = C('AUTH_TYPE', 'session');
+        $this->authType = C('AUTH_TYPE', null, 'session');
 
         if ($this->authType === 'jwt') {
             return $this->authenticateByJwt();
@@ -98,7 +98,7 @@ class AuthMiddleware extends Behavior
      */
     private function authenticateBySession(): ?string
     {
-        $this->sessionKey = C('AUTH_SESSION_KEY', 'user_id');
+        $this->sessionKey = C('AUTH_SESSION_KEY', null, 'user_id');
 
         if (isset($_SESSION[$this->sessionKey]) && !empty($_SESSION[$this->sessionKey])) {
             return (string)$_SESSION[$this->sessionKey];
@@ -114,7 +114,7 @@ class AuthMiddleware extends Behavior
      */
     private function authenticateByJwt(): ?string
     {
-        $this->tokenHeader = C('AUTH_TOKEN_HEADER', 'Authorization');
+        $this->tokenHeader = C('AUTH_TOKEN_HEADER', null, 'Authorization');
         $header = $_SERVER['HTTP_' . strtoupper(str_replace('-', '_', $this->tokenHeader))] ?? '';
 
         if (empty($header)) {
@@ -189,7 +189,7 @@ class AuthMiddleware extends Behavior
         }
 
         // 只接受配置中指定的算法
-        $expectedAlg = strtoupper((string)C('AUTH_JWT_ALG', 'HS256'));
+        $expectedAlg = strtoupper((string)C('AUTH_JWT_ALG', null, 'HS256'));
         if ($algInToken !== $expectedAlg) {
             error_log("Security Warning: JWT algorithm mismatch. Expected: {$expectedAlg}, Got: {$algInToken}");
             return null;
@@ -282,7 +282,7 @@ class AuthMiddleware extends Behavior
     {
         if ($alg === 'HS256') {
             // HMAC-SHA256 验证
-            $secret = (string)C('AUTH_JWT_SECRET', '');
+            $secret = (string)C('AUTH_JWT_SECRET', null, '');
             if ($secret === '') {
                 error_log('Security Warning: AUTH_JWT_SECRET not configured');
                 return false;
@@ -322,7 +322,7 @@ class AuthMiddleware extends Behavior
      */
     private function loadJwtPublicKey(): ?string
     {
-        $value = C('AUTH_JWT_PUBLIC_KEY', '');
+        $value = C('AUTH_JWT_PUBLIC_KEY', null, '');
         if (!is_string($value) || trim($value) === '') {
             return null;
         }
@@ -358,7 +358,7 @@ class AuthMiddleware extends Behavior
     private function validateJwtClaims(array $claims): bool
     {
         $now = time();
-        $leeway = (int)C('AUTH_JWT_LEEWAY', 0);
+        $leeway = (int)C('AUTH_JWT_LEEWAY', null, 0);
 
         // nbf：未到生效时间
         if (isset($claims['nbf']) && is_numeric($claims['nbf'])) {
@@ -377,7 +377,7 @@ class AuthMiddleware extends Behavior
         }
 
         // iss：可选签发者验证
-        $expectedIss = C('AUTH_JWT_ISSUER', '');
+        $expectedIss = C('AUTH_JWT_ISSUER', null, '');
         if (is_string($expectedIss) && $expectedIss !== '') {
             if (!isset($claims['iss']) || (string)$claims['iss'] !== $expectedIss) {
                 error_log("Security Warning: JWT issuer mismatch. Expected: {$expectedIss}");
@@ -386,7 +386,7 @@ class AuthMiddleware extends Behavior
         }
 
         // aud：可选受众验证（支持 string 或 array）
-        $expectedAud = C('AUTH_JWT_AUDIENCE', '');
+        $expectedAud = C('AUTH_JWT_AUDIENCE', null, '');
         if (is_string($expectedAud) && $expectedAud !== '') {
             $aud = $claims['aud'] ?? null;
             if (is_string($aud)) {
@@ -416,7 +416,7 @@ class AuthMiddleware extends Behavior
      */
     private function getUser(string $userId): ?array
     {
-        $userModel = C('AUTH_USER_MODEL', 'User');
+        $userModel = C('AUTH_USER_MODEL', null, 'User');
 
         try {
             $user = M($userModel)->find($userId);
@@ -442,7 +442,7 @@ class AuthMiddleware extends Behavior
      */
     private function isEnabled(): bool
     {
-        return C('AUTH_ON', false) === true;
+        return C('AUTH_ON', null, false) === true;
     }
 
     /**
@@ -452,7 +452,7 @@ class AuthMiddleware extends Behavior
      */
     private function isInWhitelist(): bool
     {
-        $this->whitelist = C('AUTH_WHITE_LIST', []);
+        $this->whitelist = C('AUTH_WHITE_LIST', null, []);
 
         if (empty($this->whitelist)) {
             return false;
@@ -557,7 +557,7 @@ class AuthMiddleware extends Behavior
 
         echo json_encode([
             'code' => 401,
-            'message' => C('AUTH_FAIL_MESSAGE', '未登录或登录已过期'),
+            'message' => C('AUTH_FAIL_MESSAGE', null, '未登录或登录已过期'),
         ], JSON_UNESCAPED_UNICODE);
 
         exit;

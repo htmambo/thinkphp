@@ -204,7 +204,7 @@ class MaintenanceMiddleware extends Behavior
      */
     private function getMessage(): string
     {
-        return C('MAINTENANCE_MESSAGE', '系统正在进行维护，请稍后再试。');
+        return C('MAINTENANCE_MESSAGE', null, '系统正在进行维护，请稍后再试。');
     }
 
     /**
@@ -214,7 +214,7 @@ class MaintenanceMiddleware extends Behavior
      */
     private function getTemplate(): string
     {
-        return C('MAINTENANCE_TEMPLATE', '');
+        return C('MAINTENANCE_TEMPLATE', null, '');
     }
 
     /**
@@ -224,7 +224,7 @@ class MaintenanceMiddleware extends Behavior
      */
     private function isInWhitelist(): bool
     {
-        $this->whitelist = C('MAINTENANCE_WHITELIST', []);
+        $this->whitelist = C('MAINTENANCE_WHITELIST', null, []);
 
         if (empty($this->whitelist)) {
             return false;
@@ -266,6 +266,6 @@ class MaintenanceMiddleware extends Behavior
      */
     private function isEnabled(): bool
     {
-        return C('MAINTENANCE_ON', false) === true;
+        return C('MAINTENANCE_ON', null, false) === true;
     }
 }

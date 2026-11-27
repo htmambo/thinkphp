@@ -7,7 +7,7 @@ namespace Think\Exception;
 /**
  * 容器异常类
  */
-class ContainerException extends \RuntimeException
+class ContainerException extends \RuntimeException implements \Psr\Container\ContainerExceptionInterface
 {
     /**
      * 创建依赖循环检测异常

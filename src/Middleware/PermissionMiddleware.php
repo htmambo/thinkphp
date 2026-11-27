@@ -143,7 +143,7 @@ class PermissionMiddleware extends Behavior
             return false;
         }
 
-        $this->permissionModel = C('PERMISSION_MODEL', 'Rbac');
+        $this->permissionModel = C('PERMISSION_MODEL', null, 'Rbac');
 
         if ($this->permissionModel === 'Rbac') {
             return $this->verifyByRbac($userId, $permission);
@@ -191,14 +191,14 @@ class PermissionMiddleware extends Behavior
      */
     private function getUserRoles(string $userId): array
     {
-        $roleTable = C('RBAC_ROLE_TABLE', 'rbac_role');
-        $userRoleTable = C('RBAC_USER_ROLE_TABLE', 'rbac_user_role');
+        $roleTable = C('RBAC_ROLE_TABLE', null, 'rbac_role');
+        $userRoleTable = C('RBAC_USER_ROLE_TABLE', null, 'rbac_user_role');
 
         try {
             $roles = M()->table($userRoleTable)
                 ->alias('ur')
                 ->join("JOIN {$roleTable} r ON ur.role_id = r.id")
-                ->where("ur.user_id = '{$userId}'")
+                ->where(['ur.user_id' => $userId])
                 ->field('r.code')
                 ->select();
 
@@ -217,16 +217,16 @@ class PermissionMiddleware extends Behavior
      */
     private function roleHasPermission(string $roleCode, string $permission): bool
     {
-        $permissionTable = C('RBAC_PERMISSION_TABLE', 'rbac_permission');
-        $rolePermissionTable = C('RBAC_ROLE_PERMISSION_TABLE', 'rbac_role_permission');
-        $roleTable = C('RBAC_ROLE_TABLE', 'rbac_role');
+        $permissionTable = C('RBAC_PERMISSION_TABLE', null, 'rbac_permission');
+        $rolePermissionTable = C('RBAC_ROLE_PERMISSION_TABLE', null, 'rbac_role_permission');
+        $roleTable = C('RBAC_ROLE_TABLE', null, 'rbac_role');
 
         try {
             $count = M()->table($rolePermissionTable)
                 ->alias('rp')
                 ->join("JOIN {$permissionTable} p ON rp.permission_id = p.id")
                 ->join("JOIN {$roleTable} r ON rp.role_id = r.id")
-                ->where("r.code = '{$roleCode}' AND p.code = '{$permission}'")
+                ->where(['r.code' => $roleCode, 'p.code' => $permission])
                 ->count();
 
             return $count > 0;
@@ -245,11 +245,11 @@ class PermissionMiddleware extends Behavior
     private function verifyByAcl(string $userId, string $permission): bool
     {
         // 简单的 ACL 实现
-        $aclTable = C('ACL_TABLE', 'acl');
+        $aclTable = C('ACL_TABLE', null, 'acl');
 
         try {
             $count = M()->table($aclTable)
-                ->where("user_id = '{$userId}' AND permission = '{$permission}'")
+                ->where(['user_id' => $userId, 'permission' => $permission])
                 ->count();
 
             return $count > 0;
@@ -265,7 +265,7 @@ class PermissionMiddleware extends Behavior
      */
     private function isEnabled(): bool
     {
-        return C('PERMISSION_ON', false) === true;
+        return C('PERMISSION_ON', null, false) === true;
     }
 
     /**
@@ -275,7 +275,7 @@ class PermissionMiddleware extends Behavior
      */
     private function isInWhitelist(): bool
     {
-        $this->whitelist = C('PERMISSION_WHITE_LIST', []);
+        $this->whitelist = C('PERMISSION_WHITE_LIST', null, []);
 
         if (empty($this->whitelist)) {
             return false;
@@ -378,7 +378,7 @@ class PermissionMiddleware extends Behavior
 
         echo json_encode([
             'code' => 403,
-            'message' => C('PERMISSION_FAIL_MESSAGE', '权限不足'),
+            'message' => C('PERMISSION_FAIL_MESSAGE', null, '权限不足'),
         ], JSON_UNESCAPED_UNICODE);
 
         exit;
@@ -395,7 +395,7 @@ class PermissionMiddleware extends Behavior
             header('HTTP/1.1 403 Forbidden');
         }
 
-        $template = C('PERMISSION_403_TEMPLATE', '');
+        $template = C('PERMISSION_403_TEMPLATE', null, '');
 
         if ($template && file_exists($template)) {
             include $template;
@@ -413,7 +413,7 @@ class PermissionMiddleware extends Behavior
 </head>
 <body>
     <h1>403 Forbidden</h1>
-    <p>' . C('PERMISSION_FAIL_MESSAGE', '权限不足') . '</p>
+    <p>' . C('PERMISSION_FAIL_MESSAGE', null, '权限不足') . '</p>
 </body>
 </html>';
         }

@@ -17,9 +17,19 @@ class ValidateException extends \RuntimeException
 
     public function __construct($error, $code = 0)
     {
-        $this->error   = $error;
-        $this->message = is_array($error) ? implode(PHP_EOL, $error) : $error;
-        $this->code    = $code;
+        $this->error = $error;
+
+        if (is_array($error)) {
+            $messages = [];
+            array_walk_recursive($error, function ($message) use (&$messages) {
+                $messages[] = (string) $message;
+            });
+            $message = implode(PHP_EOL, $messages);
+        } else {
+            $message = (string) $error;
+        }
+
+        parent::__construct($message, (int) $code);
     }
 
     /**

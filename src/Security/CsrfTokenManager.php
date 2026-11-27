@@ -230,7 +230,7 @@ class CsrfTokenManager
      */
     private function createDefaultRepository(): CsrfTokenRepositoryInterface
     {
-        $sessionKey = C('CSRF_SESSION_KEY', '_csrf_tokens');
+        $sessionKey = C('CSRF_SESSION_KEY', null, '_csrf_tokens');
         $lifetime = C('CSRF_LIFETIME', null, 7200);
         $oneTime = C('CSRF_ONE_TIME', null, false);
 

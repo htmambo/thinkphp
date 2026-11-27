@@ -40,6 +40,13 @@ class ResponseMiddleware extends Behavior
     private $successMessage;
 
     /**
+     * 接管输出前的缓冲区层级
+     *
+     * @var int
+     */
+    private $bufferLevel = 0;
+
+    /**
      * 执行行为
      *
      * @param mixed $params 参数
@@ -57,7 +64,9 @@ class ResponseMiddleware extends Behavior
             return;
         }
 
-        // 注册关闭函数处理响应
+        // 立即接管输出，确保 ajaxReturn() 提前 exit 时也能处理响应
+        $this->bufferLevel = ob_get_level();
+        ob_start();
         register_shutdown_function([$this, 'formatResponse']);
     }
 
@@ -68,16 +77,21 @@ class ResponseMiddleware extends Behavior
      */
     public function formatResponse(): void
     {
-        // 响应已经发送，不做处理
-        if (headers_sent() || ob_get_level() === 0) {
+        if (ob_get_level() <= $this->bufferLevel) {
             return;
         }
 
-        // 获取输出内容
-        $content = ob_get_clean();
+        $content = '';
+        while (ob_get_level() > $this->bufferLevel) {
+            $content = ob_get_clean() . $content;
+        }
 
-        // 如果输出为空，不做处理
-        if (empty($content)) {
+        if ($content === '') {
+            return;
+        }
+
+        if (headers_sent()) {
+            echo $content;
             return;
         }
 
@@ -91,7 +105,7 @@ class ResponseMiddleware extends Behavior
         }
 
         // 如果已经是标准格式，直接输出
-        if ($this->isStandardFormat($data)) {
+        if (is_array($data) && $this->isStandardFormat($data)) {
             echo $content;
             return;
         }
@@ -101,6 +115,7 @@ class ResponseMiddleware extends Behavior
 
         // 发送响应
         if (!headers_sent()) {
+            header_remove('Content-Length');
             header('Content-Type: application/json; charset=utf-8');
         }
 
@@ -111,9 +126,9 @@ class ResponseMiddleware extends Behavior
      * 包装响应
      *
      * @param mixed $data 原始数据
-     * @return array
+     * @return mixed
      */
-    private function wrapResponse($data): array
+    private function wrapResponse($data): mixed
     {
         if (!$this->shouldWrap()) {
             return $data;
@@ -125,7 +140,7 @@ class ResponseMiddleware extends Behavior
         if ($statusCode >= 400) {
             return [
                 'code' => $statusCode,
-                'message' => $data['message'] ?? $this->getErrorMessage($statusCode),
+                'message' => is_array($data) ? ($data['message'] ?? $this->getErrorMessage($statusCode)) : $this->getErrorMessage($statusCode),
                 'data' => null,
             ];
         }
@@ -156,7 +171,7 @@ class ResponseMiddleware extends Behavior
      */
     private function shouldWrap(): bool
     {
-        $this->wrap = C('API_FORMAT_WRAP', true);
+        $this->wrap = C('API_FORMAT_WRAP', null, true);
 
         return $this->wrap === true;
     }
@@ -168,7 +183,7 @@ class ResponseMiddleware extends Behavior
      */
     private function getSuccessCode(): int
     {
-        $this->successCode = C('API_SUCCESS_CODE', 0);
+        $this->successCode = C('API_SUCCESS_CODE', null, 0);
 
         return (int)$this->successCode;
     }
@@ -180,7 +195,7 @@ class ResponseMiddleware extends Behavior
      */
     private function getSuccessMessage(): string
     {
-        $this->successMessage = C('API_SUCCESS_MSG', 'success');
+        $this->successMessage = C('API_SUCCESS_MSG', null, 'success');
 
         return $this->successMessage;
     }
@@ -245,6 +260,6 @@ class ResponseMiddleware extends Behavior
      */
     private function isEnabled(): bool
     {
-        return C('API_FORMAT_ON', false) === true;
+        return C('API_FORMAT_ON', null, false) === true;
     }
 }

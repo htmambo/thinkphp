@@ -22,7 +22,11 @@ use ReflectionClass;
 use ReflectionException;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
+use ReflectionIntersectionType;
 use ReflectionMethod;
+use ReflectionNamedType;
+use ReflectionType;
+use ReflectionUnionType;
 use Think\Exception\ClassNotFoundException;
 use Think\Exception\FuncNotFoundException;
 use Think\Exception\InvalidArgumentException;
@@ -30,7 +34,7 @@ use Think\Helper\Str;
 use Think\Support\ContextualBindingBuilder;
 use Traversable;
 
-class Container implements ArrayAccess, IteratorAggregate, Countable {
+class Container implements ArrayAccess, IteratorAggregate, Countable, \Psr\Container\ContainerInterface {
     /**
      * 容器对象实例
      * @var Container|Closure
@@ -174,6 +178,18 @@ class Container implements ArrayAccess, IteratorAggregate, Countable {
         }
 
         return $this;
+    }
+
+    /**
+     * 注册一个共享服务
+     *
+     * @param string $abstract
+     * @param mixed $concrete
+     * @return $this
+     */
+    public function singleton(string $abstract, $concrete = null)
+    {
+        return $this->bind($abstract, $concrete);
     }
 
     /**
@@ -510,34 +526,32 @@ class Container implements ArrayAccess, IteratorAggregate, Countable {
         array_push($this->buildStack, $class);
 
         try {
-            $reflect = new ReflectionClass($class);
-        } catch (ReflectionException $e) {
-            array_pop($this->buildStack);
-            throw new ClassNotFoundException('class not exists: ' . $class, $class, $e);
-        }
-
-        if ($reflect->hasMethod('__make')) {
-            $method = $reflect->getMethod('__make');
-            if ($method->isPublic() && $method->isStatic()) {
-                $args   = $this->bindParams($method, $vars);
-                $object = $method->invokeArgs(null, $args);
-                array_pop($this->buildStack);
-                $this->invokeAfter($class, $object);
-                return $object;
+            try {
+                $reflect = new ReflectionClass($class);
+            } catch (ReflectionException $e) {
+                throw new ClassNotFoundException('class not exists: ' . $class, $class, $e);
             }
+
+            if ($reflect->hasMethod('__make')) {
+                $method = $reflect->getMethod('__make');
+                if ($method->isPublic() && $method->isStatic()) {
+                    $args   = $this->bindParams($method, $vars);
+                    $object = $method->invokeArgs(null, $args);
+                    $this->invokeAfter($class, $object);
+                    return $object;
+                }
+            }
+
+            $constructor = $reflect->getConstructor();
+            $args        = $constructor ? $this->bindParams($constructor, $vars) : [];
+            $object      = $reflect->newInstanceArgs($args);
+
+            $this->invokeAfter($class, $object);
+
+            return $object;
+        } finally {
+            array_pop($this->buildStack);
         }
-
-        $constructor = $reflect->getConstructor();
-
-        $args = $constructor ? $this->bindParams($constructor, $vars) : [];
-
-        $object = $reflect->newInstanceArgs($args);
-
-        array_pop($this->buildStack);
-
-        $this->invokeAfter($class, $object);
-
-        return $object;
     }
 
     /**
@@ -588,9 +602,14 @@ class Container implements ArrayAccess, IteratorAggregate, Countable {
             $name           = $param->getName();
             $lowerName      = Str::snake($name);
             $reflectionType = $param->getType();
+            $objectTypes    = $this->getObjectTypes($reflectionType);
 
-            if ($reflectionType && $reflectionType->isBuiltin() === false) {
-                $args[] = $this->getObjectParam($reflectionType->getName(), $vars, $buildingClass);
+            if ($objectTypes !== []) {
+                if ($reflectionType instanceof ReflectionNamedType) {
+                    $args[] = $this->getObjectParam($objectTypes[0], $vars, $buildingClass);
+                } else {
+                    $args[] = $this->getComplexObjectParam($objectTypes, $vars);
+                }
             } elseif (1 == $type && !empty($vars)) {
                 $args[] = array_shift($vars);
             } elseif (0 == $type && array_key_exists($name, $vars)) {
@@ -621,6 +640,61 @@ class Container implements ArrayAccess, IteratorAggregate, Countable {
         $class = false !== strpos($name, '\\') ? $name : $namespace . ucwords($name);
 
         return Container::getInstance()->invokeClass($class, $args);
+    }
+
+    /**
+     * 获取参数声明中的对象类型
+     *
+     * @param ReflectionType|null $type
+     * @return array<int, string>
+     */
+    protected function getObjectTypes(?ReflectionType $type): array
+    {
+        if ($type instanceof ReflectionNamedType) {
+            return $type->isBuiltin() ? [] : [$type->getName()];
+        }
+
+        if (!$type instanceof ReflectionUnionType && !$type instanceof ReflectionIntersectionType) {
+            return [];
+        }
+
+        $types = [];
+        foreach ($type->getTypes() as $innerType) {
+            if ($innerType instanceof ReflectionNamedType && !$innerType->isBuiltin()) {
+                $types[] = $innerType->getName();
+            }
+        }
+
+        return $types;
+    }
+
+    /**
+     * 解析联合类型或交集类型中的对象参数
+     *
+     * @param array<int, string> $classNames
+     * @param array $vars
+     * @return object
+     */
+    protected function getComplexObjectParam(array $classNames, array &$vars)
+    {
+        foreach ($vars as $key => $value) {
+            foreach ($classNames as $className) {
+                if ($value instanceof $className) {
+                    if (is_int($key)) {
+                        array_splice($vars, $key, 1);
+                    } else {
+                        unset($vars[$key]);
+                    }
+                    return $value;
+                }
+            }
+        }
+
+        if (count($classNames) === 1) {
+            return $this->make($classNames[0]);
+        }
+
+        throw new InvalidArgumentException('Cannot resolve object parameter type: ' . implode('|', $classNames));
     }
 
     /**

@@ -167,18 +167,14 @@ PHP;
 
         // 添加默认的核心服务映射
         $defaultServices = [
-            'request' => \Think\Http\Request::class,
-            'response' => \Think\Http\Response::class,
-            'session' => \Think\Session\Session::class,
-            'cookie' => \Think\Cookie\Cookie::class,
-            'view' => \Think\View\View::class,
+            'request' => \Think\Request::class,
+            'response' => \Think\Response::class,
+            'view' => \Think\View::class,
             'dispatcher' => \Think\Dispatcher::class,
             'router' => \Think\Routing\Router::class,
             'validator' => \Think\Validation\Validator::class,
-            'db' => \Think\Db\Db::class,
-            'cache' => \Think\Cache\Cache::class,
-            'redis' => \Think\Redis\Redis::class,
-            'queue' => \Illuminate\Queue\QueueManager::class,
+            'db' => \Think\Db::class,
+            'cache' => \Think\Cache::class,
         ];
 
         // 合并配置和默认值（配置优先）
